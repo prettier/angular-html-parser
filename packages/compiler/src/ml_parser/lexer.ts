@@ -1167,7 +1167,21 @@ class _Tokenizer {
       );
       this._consumeQuote(quoteChar);
     } else {
-      const endPredicate = () => isNameEnd(this._cursor.peek());
+      const endPredicate = () => {
+        const code = this._cursor.peek();
+        if (code !== chars.$SLASH) {
+          return isNameEnd(code);
+        }
+        // Keep '/>' and dialects that allow start-tag comments, including
+        // comments directly adjacent to this unquoted attribute value.
+        const next = this._cursor.clone();
+        next.advance();
+        const nextCode = next.peek();
+        return (
+          nextCode === chars.$GT ||
+          (this._allowStartTagComments && (nextCode === chars.$SLASH || nextCode === chars.$STAR))
+        );
+      };
       value = this._consumeWithInterpolation(
         TokenType.ATTR_VALUE_TEXT,
         TokenType.ATTR_VALUE_INTERPOLATION,

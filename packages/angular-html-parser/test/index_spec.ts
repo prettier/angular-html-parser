@@ -3,6 +3,57 @@ import { parse, TagContentType, TokenType } from "../src/index.ts";
 import { humanizeDom } from "../../compiler/test/ml_parser/ast_spec_utils.ts";
 import * as ast from "../../compiler/src/ml_parser/ast.ts";
 
+describe("unquoted attributes and start-tag comments", () => {
+  for (const [comment, separator] of [
+    ["// inline", "\n "],
+    ["/* inline */", " "],
+  ]) {
+    for (const gap of ["", " "]) {
+      it(`should preserve a ${gap ? "spaced" : "directly adjacent"} ${comment} comment`, () => {
+        const source = `<div title=foo${gap}${comment}${separator}class=x></div>`;
+        const { rootNodes, errors } = parse(source, {
+          allowStartTagComments: true,
+        });
+        expect(errors).toEqual([]);
+        const element = rootNodes[0] as ast.Element;
+        expect(element.attrs.map(({ name, value }) => [name, value])).toEqual([
+          ["title", "foo"],
+          ["class", "x"],
+        ]);
+        expect(
+          element.comments.map(({ sourceSpan }) => sourceSpan.toString()),
+        ).toEqual([comment]);
+      });
+    }
+  }
+
+  it("should keep a single slash in an unquoted value even when comments are enabled", () => {
+    const { rootNodes, errors } = parse("<img src=/assets/bird.jpg/>", {
+      allowStartTagComments: true,
+    });
+    expect(errors).toEqual([]);
+    const element = rootNodes[0] as ast.Element;
+    expect(element.attrs[0].value).toBe("/assets/bird.jpg");
+    expect(element.isSelfClosing).toBe(true);
+  });
+
+  it("should keep a URL-shaped line comment when start-tag comments are enabled", () => {
+    const { rootNodes, errors } = parse(
+      "<div title=https://example.test/a>\n class=x></div>",
+      { allowStartTagComments: true },
+    );
+    expect(errors).toEqual([]);
+    const element = rootNodes[0] as ast.Element;
+    expect(element.attrs.map(({ name, value }) => [name, value])).toEqual([
+      ["title", "https:"],
+      ["class", "x"],
+    ]);
+    expect(
+      element.comments.map(({ sourceSpan }) => sourceSpan.toString()),
+    ).toEqual(["//example.test/a>"]);
+  });
+});
+
 describe("options", () => {
   describe("getTagContentType", () => {
     it("should be able to parse Vue SFC", () => {
