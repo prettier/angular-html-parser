@@ -2414,6 +2414,17 @@ describe('HtmlLexer', () => {
       expect(tokenizeAndHumanizeParts('< a>')).toEqual([[TokenType.TEXT, '< a>'], [TokenType.EOF]]);
     });
 
+    it('should keep tag-like text inside quoted interpolation strings', () => {
+      for (const expression of ['"<this_is_a_tag_like string>"', "'</div>'", '`<span>`']) {
+        expect(tokenizeAndHumanizeParts(`{{ ${expression} }}`)).toEqual([
+          [TokenType.TEXT, ''],
+          [TokenType.INTERPOLATION, '{{', ` ${expression} `, '}}'],
+          [TokenType.TEXT, ''],
+          [TokenType.EOF],
+        ]);
+      }
+    });
+
     it('should break out of interpolation in text token on valid start tag', () => {
       expect(tokenizeAndHumanizeParts('{{ a <b && c > d }}')).toEqual([
         [TokenType.TEXT, ''],
